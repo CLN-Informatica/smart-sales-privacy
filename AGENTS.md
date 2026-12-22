@@ -31,7 +31,7 @@ Leer la plantilla correspondiente cada vez. Las plantillas existentes son la fue
 ## Publicación de issues
 
 - publica issue bug, publica issue feature y publica issue release, o peticiones explícitas equivalentes, autorizan redactar y crear la issue con la plantilla correspondiente.
-- Destino: repositorio $Repository, proyecto [CLN Planning](https://github.com/orgs/CLN-Informatica/projects/2), campo Status con opción Backlog.
+- Destino: repositorio CLN-Informatica/smart-sales-privacy, proyecto [CLN Planning](https://github.com/orgs/CLN-Informatica/projects/2), campo Status con opción Backlog.
 - Antes de publicar, verificar el repositorio, el proyecto exacto, la opción de estado y que no exista una issue inequívocamente duplicada.
 - No confundir una vista llamada Backlog con la opción Backlog del campo Status.
 - Tras crearla, añadirla al proyecto, establecer Status = Backlog, verificar el resultado y devolver el enlace.
