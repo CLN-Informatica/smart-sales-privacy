@@ -1,0 +1,92 @@
+name: Validar issues de commits
+
+on:
+  pull_request:
+    branches: [develop, master]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  issue-reference:
+    name: Issue asociada por commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Comprobar referencias y existencia de issues
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const pullNumber = context.payload.pull_request.number;
+            const commits = await github.paginate(github.rest.pulls.listCommits, {
+              owner,
+              repo,
+              pull_number: pullNumber,
+              per_page: 100
+            });
+
+            const escapeRegex = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const qualified = new RegExp(`(?:^|[\\s([{,:;])${escapeRegex(owner)}/${escapeRegex(repo)}#([1-9]\\d*)\\b`, 'gi');
+            const issueUrl = new RegExp(`https://github\\.com/${escapeRegex(owner)}/${escapeRegex(repo)}/issues/([1-9]\\d*)(?:\\b|/)`, 'gi');
+            const short = /(?:^|[\s([{,:;])#([1-9]\d*)\b/g;
+            const issueCache = new Map();
+            const failures = [];
+
+            async function isIssue(number) {
+              if (!issueCache.has(number)) {
+                issueCache.set(number, (async () => {
+                  try {
+                    const { data } = await github.rest.issues.get({ owner, repo, issue_number: number });
+                    return !data.pull_request;
+                  } catch (error) {
+                    if (error.status === 404) return false;
+                    throw error;
+                  }
+                })());
+              }
+              return issueCache.get(number);
+            }
+
+            for (const commit of commits) {
+              const message = commit.commit.message || '';
+              const candidates = new Set();
+              for (const pattern of [qualified, issueUrl, short]) {
+                pattern.lastIndex = 0;
+                for (const match of message.matchAll(pattern)) {
+                  candidates.add(Number(match[1]));
+                }
+              }
+
+              let valid = false;
+              for (const number of candidates) {
+                if (await isIssue(number)) {
+                  valid = true;
+                  break;
+                }
+              }
+
+              if (!valid) {
+                failures.push({
+                  sha: commit.sha.slice(0, 12),
+                  subject: message.split(/\r?\n/, 1)[0].slice(0, 120),
+                  candidates: [...candidates]
+                });
+              }
+            }
+
+            if (failures.length) {
+              const details = failures.map(item => {
+                const reason = item.candidates.length
+                  ? `referencias inexistentes o correspondientes a PR: ${item.candidates.map(number => `#${number}`).join(', ')}`
+                  : 'sin referencia a una issue';
+                return `- \`${item.sha}\` ${item.subject || '(sin asunto)'} — ${reason}`;
+              }).join('\n');
+              core.setFailed(`Cada commit debe referenciar una issue existente del repositorio.\n${details}`);
+              return;
+            }
+
+            core.notice(`${commits.length} commit(s) validados con una issue asociada.`);

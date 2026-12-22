@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+set -eu
+
+message_file="${1:-}"
+if [ -z "$message_file" ] || [ ! -f "$message_file" ]; then
+  echo "No se pudo leer el mensaje del commit." >&2
+  exit 1
+fi
+
+pattern='(^|[[:space:]([{,:;])(#[1-9][0-9]*|CLN-Informatica/[A-Za-z0-9._-]+#[1-9][0-9]*|https://github\.com/CLN-Informatica/[A-Za-z0-9._-]+/issues/[1-9][0-9]*)($|[^0-9])'
+if grep -Eiq "$pattern" "$message_file"; then
+  exit 0
+fi
+
+echo "El commit debe incluir una issue, por ejemplo: #123 o CLN-Informatica/repositorio#123." >&2
+exit 1
